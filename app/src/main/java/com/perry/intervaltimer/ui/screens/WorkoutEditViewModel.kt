@@ -23,6 +23,7 @@ data class WorkoutDraft(
     ),
     val rounds: Int = 1,
     val cooldownSeconds: Int = 0,
+    val skipLastRest: Boolean = false,
     val loaded: Boolean = true,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val lastUsedAtMillis: Long? = null
@@ -51,6 +52,7 @@ class WorkoutEditViewModel(
                         steps = w.steps,
                         rounds = w.rounds,
                         cooldownSeconds = w.cooldownSeconds,
+                        skipLastRest = w.skipLastRest,
                         loaded = true,
                         createdAtMillis = w.createdAtMillis,
                         lastUsedAtMillis = w.lastUsedAtMillis
@@ -65,6 +67,7 @@ class WorkoutEditViewModel(
     fun updateName(name: String) = _draft.update { it.copy(name = name) }
     fun updateWarmup(seconds: Int) = _draft.update { it.copy(warmupSeconds = seconds.coerceIn(0, 3600)) }
     fun updateCooldown(seconds: Int) = _draft.update { it.copy(cooldownSeconds = seconds.coerceIn(0, 3600)) }
+    fun updateSkipLastRest(skip: Boolean) = _draft.update { it.copy(skipLastRest = skip) }
     fun updateRounds(rounds: Int) = _draft.update { it.copy(rounds = rounds.coerceIn(1, 99)) }
 
     fun addStep(type: IntervalType) = _draft.update { it.copy(steps = it.steps + IntervalStep.default(type)) }
@@ -106,6 +109,7 @@ class WorkoutEditViewModel(
                     steps = d.steps,
                     rounds = d.rounds,
                     cooldownSeconds = d.cooldownSeconds,
+                    skipLastRest = d.skipLastRest,
                     createdAtMillis = d.createdAtMillis,
                     lastUsedAtMillis = d.lastUsedAtMillis
                 )

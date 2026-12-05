@@ -24,7 +24,8 @@ class WorkoutRepository(private val dao: WorkoutDao) {
                     IntervalStep.default(IntervalType.WORK, 20),
                     IntervalStep.default(IntervalType.REST, 10)
                 ),
-                rounds = 8
+                rounds = 8,
+                skipLastRest = true
             ),
             WorkoutEntity(
                 name = "HIIT 40/20 x10",

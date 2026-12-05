@@ -37,8 +37,8 @@ class TimerEngineTest {
         return events
     }
 
-    private fun workout(vararg steps: IntervalStep, rounds: Int = 1) =
-        WorkoutEntity(name = "Test", steps = steps.toList(), rounds = rounds)
+    private fun workout(vararg steps: IntervalStep, rounds: Int = 1, skipLastRest: Boolean = false) =
+        WorkoutEntity(name = "Test", steps = steps.toList(), rounds = rounds, skipLastRest = skipLastRest)
 
     private fun step(type: IntervalType, seconds: Int) =
         IntervalStep(label = type.label, type = type, durationSeconds = seconds)
@@ -235,5 +235,34 @@ class TimerEngineTest {
         assertEquals(countAtStop, events.size)
         assertFalse(engine.uiState.value.isActive)
         assertFalse(engine.uiState.value.isRunning)
+    }
+
+    @Test
+    fun `skipLastRest drops only the final round's trailing rest`() = runTest {
+        val engine = newEngine()
+        val events = collectEvents(engine)
+        val w = workout(step(IntervalType.WORK, 2), step(IntervalType.REST, 1), rounds = 3, skipLastRest = true)
+        assertEquals(2 * 3 + 1 * 2, w.totalDurationSeconds())
+
+        engine.start(w, TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 0))
+        run(20_000)
+
+        val phaseTypes = events.filterIsInstance<CueEvent.PhaseChange>().map { it.newType }
+        assertEquals(
+            listOf(
+                IntervalType.WORK, IntervalType.REST,
+                IntervalType.WORK, IntervalType.REST,
+                IntervalType.WORK
+            ),
+            phaseTypes
+        )
+        assertTrue(engine.uiState.value.isFinished)
+    }
+
+    @Test
+    fun `skipLastRest off keeps every rest`() = runTest {
+        val w = workout(step(IntervalType.WORK, 2), step(IntervalType.REST, 1), rounds = 3)
+        assertEquals(9, w.totalDurationSeconds())
+        assertEquals(2, w.stepsForRound(3).size)
     }
 }

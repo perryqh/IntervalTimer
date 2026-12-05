@@ -2,6 +2,7 @@ package com.perry.intervaltimer.timer
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
@@ -55,6 +56,22 @@ class CueController(context: Context) {
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    private val audioManager = appContext.getSystemService(AudioManager::class.java)
+    private var duckingEnabled = true
+    private var focusHeld = false
+    private val focusRequest: AudioFocusRequest =
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            // Cues are short and fire-and-forget; if another app takes focus we just keep beeping.
+            .setOnAudioFocusChangeListener({ }, mainHandler)
+            .build()
+    private val abandonFocusRunnable = Runnable { abandonFocus() }
     private val activeTracks = mutableListOf<AudioTrack>()
 
     private val vibrator: Vibrator? by lazy {
@@ -69,6 +86,8 @@ class CueController(context: Context) {
 
     fun handle(event: CueEvent, settings: TimerSettings) {
         if (released) return
+        duckingEnabled = settings.duckOtherAudio
+        if (!duckingEnabled) abandonFocus()
         when (event) {
             is CueEvent.Tick -> {
                 val spokeIt = settings.soundEnabled && playVoice(event.secondsRemaining)
@@ -92,6 +111,7 @@ class CueController(context: Context) {
 
     private fun beep(tone: Int, durationMs: Int) {
         if (released) return
+        holdFocusFor(durationMs.toLong())
         toneGenerator?.startTone(tone, durationMs)
     }
 
@@ -197,6 +217,7 @@ class CueController(context: Context) {
             .setBufferSizeInBytes(buffer.size * 2)
             .setTransferMode(AudioTrack.MODE_STATIC)
             .build()
+        holdFocusFor(durationMs.toLong())
         synchronized(activeTracks) { activeTracks += track }
         track.write(buffer, 0, buffer.size)
         track.play()
@@ -236,6 +257,7 @@ class CueController(context: Context) {
             true
         }
         voicePlayer = player
+        holdFocusFor(player.duration.toLong().coerceAtLeast(0L))
         player.start()
         return true
     }
@@ -256,7 +278,29 @@ class CueController(context: Context) {
         v.vibrate(VibrationEffect.createWaveform(pattern, -1))
     }
 
+    /**
+     * Ducks other audio (music, podcasts) for [cueMs] plus a tail. The tail is long enough that
+     * the once-a-second lead-in ticks keep music ducked for the whole countdown instead of
+     * pumping it up and down between every tick.
+     */
+    private fun holdFocusFor(cueMs: Long) {
+        if (!duckingEnabled || released) return
+        if (!focusHeld) {
+            focusHeld = audioManager?.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }
+        mainHandler.removeCallbacks(abandonFocusRunnable)
+        mainHandler.postDelayed(abandonFocusRunnable, cueMs + FOCUS_TAIL_MS)
+    }
+
+    private fun abandonFocus() {
+        mainHandler.removeCallbacks(abandonFocusRunnable)
+        if (!focusHeld) return
+        audioManager?.abandonAudioFocusRequest(focusRequest)
+        focusHeld = false
+    }
+
     fun release() {
+        abandonFocus()
         released = true
         mainHandler.removeCallbacksAndMessages(null)
         stopVoice()
@@ -269,5 +313,6 @@ class CueController(context: Context) {
 
     private companion object {
         const val MAX_TONE_VOLUME = 90
+        const val FOCUS_TAIL_MS = 1_200L
     }
 }
