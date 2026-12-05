@@ -49,6 +49,7 @@ import com.perry.intervaltimer.data.IntervalType
 import com.perry.intervaltimer.ui.Routes
 import com.perry.intervaltimer.ui.ViewModelFactory
 import com.perry.intervaltimer.ui.components.StepperRow
+import com.perry.intervaltimer.ui.components.formatSeconds
 import com.perry.intervaltimer.ui.theme.phaseColor
 
 private val editableTypes = listOf(IntervalType.WORK, IntervalType.REST)
@@ -151,6 +152,27 @@ fun WorkoutEditScreen(
                             maxValue = 99
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        StepperRow(
+                            label = "Sets",
+                            value = draft.sets,
+                            onValueChange = viewModel::updateSets,
+                            minValue = 1,
+                            maxValue = 20
+                        )
+                        if (draft.sets > 1) {
+                            StepperRow(
+                                label = "Rest between sets",
+                                value = draft.restBetweenSetsSeconds,
+                                onValueChange = viewModel::updateRestBetweenSets,
+                                step = 15,
+                                valueText = when {
+                                    draft.restBetweenSetsSeconds == 0 -> "none"
+                                    draft.restBetweenSetsSeconds < 60 -> "${draft.restBetweenSetsSeconds}s"
+                                    else -> formatSeconds(draft.restBetweenSetsSeconds)
+                                }
+                            )
+                        }
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -159,7 +181,7 @@ fun WorkoutEditScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Skip the last rest", style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "Go straight to the cool-down (or finish) after the final work step.",
+                                    "Drop the rest at the end of each set's final round, so it goes straight to the set rest, cool-down or finish.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                                 )

@@ -24,6 +24,8 @@ data class WorkoutDraft(
     val rounds: Int = 1,
     val cooldownSeconds: Int = 0,
     val skipLastRest: Boolean = false,
+    val sets: Int = 1,
+    val restBetweenSetsSeconds: Int = 0,
     val loaded: Boolean = true,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val lastUsedAtMillis: Long? = null
@@ -53,6 +55,8 @@ class WorkoutEditViewModel(
                         rounds = w.rounds,
                         cooldownSeconds = w.cooldownSeconds,
                         skipLastRest = w.skipLastRest,
+                        sets = w.sets,
+                        restBetweenSetsSeconds = w.restBetweenSetsSeconds,
                         loaded = true,
                         createdAtMillis = w.createdAtMillis,
                         lastUsedAtMillis = w.lastUsedAtMillis
@@ -68,6 +72,8 @@ class WorkoutEditViewModel(
     fun updateWarmup(seconds: Int) = _draft.update { it.copy(warmupSeconds = seconds.coerceIn(0, 3600)) }
     fun updateCooldown(seconds: Int) = _draft.update { it.copy(cooldownSeconds = seconds.coerceIn(0, 3600)) }
     fun updateSkipLastRest(skip: Boolean) = _draft.update { it.copy(skipLastRest = skip) }
+    fun updateSets(sets: Int) = _draft.update { it.copy(sets = sets.coerceIn(1, 20)) }
+    fun updateRestBetweenSets(seconds: Int) = _draft.update { it.copy(restBetweenSetsSeconds = seconds.coerceIn(0, 3600)) }
     fun updateRounds(rounds: Int) = _draft.update { it.copy(rounds = rounds.coerceIn(1, 99)) }
 
     fun addStep(type: IntervalType) = _draft.update { it.copy(steps = it.steps + IntervalStep.default(type)) }
@@ -110,6 +116,8 @@ class WorkoutEditViewModel(
                     rounds = d.rounds,
                     cooldownSeconds = d.cooldownSeconds,
                     skipLastRest = d.skipLastRest,
+                    sets = d.sets,
+                    restBetweenSetsSeconds = d.restBetweenSetsSeconds,
                     createdAtMillis = d.createdAtMillis,
                     lastUsedAtMillis = d.lastUsedAtMillis
                 )

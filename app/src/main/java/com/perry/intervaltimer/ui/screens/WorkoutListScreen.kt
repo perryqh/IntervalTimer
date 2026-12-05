@@ -244,6 +244,10 @@ private fun WorkoutCard(
 
 private fun summarize(workout: WorkoutEntity): String {
     val stepsPart = workout.steps.joinToString(" / ") { "${it.label} ${formatSeconds(it.durationSeconds)}" }
-    val roundsPart = if (workout.rounds > 1) "${workout.rounds} rounds of $stepsPart" else stepsPart
+    val roundsOnly = if (workout.rounds > 1) "${workout.rounds} rounds of $stepsPart" else stepsPart
+    val roundsPart = if (workout.sets > 1) {
+        val setRest = if (workout.restBetweenSetsSeconds > 0) ", ${formatSeconds(workout.restBetweenSetsSeconds)} between" else ""
+        "${workout.sets} sets of $roundsOnly$setRest"
+    } else roundsOnly
     return "$roundsPart • ${formatSeconds(workout.totalDurationSeconds())} total"
 }

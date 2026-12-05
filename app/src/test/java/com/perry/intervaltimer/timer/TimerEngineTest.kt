@@ -265,4 +265,37 @@ class TimerEngineTest {
         assertEquals(9, w.totalDurationSeconds())
         assertEquals(2, w.stepsForRound(3).size)
     }
+
+    @Test
+    fun `sets repeat the rounds with a set rest between them, not after the last`() = runTest {
+        val engine = newEngine()
+        val events = collectEvents(engine)
+        val w = WorkoutEntity(
+            name = "Sets",
+            steps = listOf(step(IntervalType.WORK, 2), step(IntervalType.REST, 1)),
+            rounds = 2,
+            skipLastRest = true,
+            sets = 2,
+            restBetweenSetsSeconds = 3
+        )
+        // Per set: W2 R1 W2 = 5s; two sets + one 3s set rest.
+        assertEquals(5 * 2 + 3, w.totalDurationSeconds())
+
+        engine.start(w, TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 0))
+        runCurrent()
+        assertEquals(1, engine.uiState.value.setNumber)
+        assertEquals(2, engine.uiState.value.totalSets)
+        run(30_000)
+
+        val phaseTypes = events.filterIsInstance<CueEvent.PhaseChange>().map { it.newType }
+        assertEquals(
+            listOf(
+                IntervalType.WORK, IntervalType.REST, IntervalType.WORK,
+                IntervalType.REST, // set rest
+                IntervalType.WORK, IntervalType.REST, IntervalType.WORK
+            ),
+            phaseTypes
+        )
+        assertTrue(engine.uiState.value.isFinished)
+    }
 }

@@ -16,6 +16,8 @@ data class TimerUiState(
     val totalSteps: Int = 0,
     val roundNumber: Int = 1,
     val totalRounds: Int = 1,
+    val setNumber: Int = 1,
+    val totalSets: Int = 1,
     val nextStepLabel: String? = null,
     val nextStepType: IntervalType? = null,
     val isCountdownWindow: Boolean = false,

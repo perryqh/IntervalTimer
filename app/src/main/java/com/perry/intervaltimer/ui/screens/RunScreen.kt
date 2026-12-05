@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.perry.intervaltimer.IntervalTimerApp
 import com.perry.intervaltimer.data.IntervalType
+import com.perry.intervaltimer.timer.TimerEngine
 import com.perry.intervaltimer.ui.components.PhaseRing
 import com.perry.intervaltimer.ui.components.formatSeconds
 import com.perry.intervaltimer.ui.theme.phaseColor
@@ -111,9 +112,15 @@ fun RunScreen(
                 return@Column
             }
 
-            if (state.totalRounds > 1 && (state.currentStepType == IntervalType.WORK || state.currentStepType == IntervalType.REST)) {
+            val inBody = state.currentStepType == IntervalType.WORK || state.currentStepType == IntervalType.REST
+            val progressLabel = listOfNotNull(
+                "Set ${state.setNumber} / ${state.totalSets}".takeIf { state.totalSets > 1 },
+                "Round ${state.roundNumber} / ${state.totalRounds}"
+                    .takeIf { state.totalRounds > 1 && state.currentStepLabel != TimerEngine.SET_REST_LABEL }
+            ).joinToString("  ·  ")
+            if (inBody && progressLabel.isNotEmpty()) {
                 Text(
-                    "Round ${state.roundNumber} / ${state.totalRounds}",
+                    progressLabel,
                     style = MaterialTheme.typography.labelLarge
                 )
                 Spacer(Modifier.height(8.dp))

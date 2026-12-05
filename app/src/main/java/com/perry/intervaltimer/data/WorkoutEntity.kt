@@ -24,17 +24,26 @@ data class WorkoutEntity(
      */
     @ColumnInfo(defaultValue = "0")
     val skipLastRest: Boolean = false,
+    /** How many times the whole block of [rounds] repeats, e.g. Tabata x3. */
+    @ColumnInfo(defaultValue = "1")
+    val sets: Int = 1,
+    /** A rest inserted between sets (not after the last one). 0 = none. */
+    @ColumnInfo(defaultValue = "0")
+    val restBetweenSetsSeconds: Int = 0,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val lastUsedAtMillis: Long? = null
 ) {
     /**
-     * The steps to run in [round] (1-based). Same as [steps] except that, with [skipLastRest],
-     * the final round drops its trailing REST steps.
+     * The steps to run in [round] (1-based, within a set). Same as [steps] except that, with
+     * [skipLastRest], the final round of each set drops its trailing REST steps.
      */
     fun stepsForRound(round: Int): List<IntervalStep> =
         if (skipLastRest && round == rounds) steps.dropLastWhile { it.type == IntervalType.REST } else steps
 
     /** Total workout length in seconds, not counting the pre-workout "get ready" countdown (a global setting). */
-    fun totalDurationSeconds(): Int =
-        warmupSeconds + (1..rounds).sumOf { round -> stepsForRound(round).sumOf { it.durationSeconds } } + cooldownSeconds
+    fun totalDurationSeconds(): Int {
+        val oneSet = (1..rounds).sumOf { round -> stepsForRound(round).sumOf { it.durationSeconds } }
+        val setRests = if (sets > 1) (sets - 1) * restBetweenSetsSeconds else 0
+        return warmupSeconds + oneSet * sets + setRests + cooldownSeconds
+    }
 }
