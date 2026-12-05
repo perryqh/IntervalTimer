@@ -14,9 +14,11 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.speech.tts.TextToSpeech
 import com.perry.intervaltimer.R
 import com.perry.intervaltimer.data.IntervalType
 import com.perry.intervaltimer.data.TimerSettings
+import java.util.Locale
 import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
@@ -72,6 +74,12 @@ class CueController(context: Context) {
             .setOnAudioFocusChangeListener({ }, mainHandler)
             .build()
     private val abandonFocusRunnable = Runnable { abandonFocus() }
+
+    // Text-to-speech for step names and round callouts. Runs on the device's own TTS engine, so
+    // no network access is needed. Until it is ready (or if it never is) cues fall back to the
+    // recorded clips / beeps.
+    @Volatile private var ttsReady = false
+    private val tts: TextToSpeech = TextToSpeech(appContext) { status -> onTtsInit(status) }
     private val activeTracks = mutableListOf<AudioTrack>()
 
     private val vibrator: Vibrator? by lazy {
@@ -98,12 +106,19 @@ class CueController(context: Context) {
                 if (settings.vibrationEnabled && inLeadInWindow) vibrate(longArrayOf(0, 60))
             }
             is CueEvent.PhaseChange -> {
-                val spokeIt = settings.soundEnabled && playPhaseVoice(event.newType)
+                val spokeIt = settings.soundEnabled && (
+                    (settings.speakStepNames && speak(Announcements.phaseChange(event))) ||
+                        playPhaseVoice(event.newType)
+                    )
                 if (!spokeIt && settings.soundEnabled) beep(ToneGenerator.TONE_PROP_BEEP2, 250)
                 if (settings.vibrationEnabled) vibrate(longArrayOf(0, 150, 80, 150))
             }
             CueEvent.Finished -> {
-                if (settings.soundEnabled) beep(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 600)
+                if (settings.soundEnabled) {
+                    beep(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 600)
+                    // Spoken after the beep so the two don't talk over each other.
+                    if (settings.speakStepNames) mainHandler.postDelayed({ speak(Announcements.FINISHED) }, 700)
+                }
                 if (settings.vibrationEnabled) vibrate(longArrayOf(0, 200, 100, 200, 100, 400))
             }
         }
@@ -262,6 +277,26 @@ class CueController(context: Context) {
         return true
     }
 
+    private fun onTtsInit(status: Int) {
+        if (status != TextToSpeech.SUCCESS || released) return
+        val result = tts.setLanguage(Locale.getDefault())
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) return
+        tts.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+        )
+        ttsReady = true
+    }
+
+    private fun speak(text: String): Boolean {
+        if (!ttsReady || released) return false
+        // Rough length estimate for how long to keep other audio ducked: ~70ms per character.
+        holdFocusFor(text.length * 70L + 400L)
+        return tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cue") == TextToSpeech.SUCCESS
+    }
+
     private fun stopVoice() {
         voicePlayer?.let { player ->
             runCatching {
@@ -302,6 +337,11 @@ class CueController(context: Context) {
     fun release() {
         abandonFocus()
         released = true
+        ttsReady = false
+        runCatching {
+            tts.stop()
+            tts.shutdown()
+        }
         mainHandler.removeCallbacksAndMessages(null)
         stopVoice()
         synchronized(activeTracks) {

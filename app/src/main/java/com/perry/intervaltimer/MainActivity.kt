@@ -23,6 +23,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.perry.intervaltimer.timer.TimerService
 import com.perry.intervaltimer.ui.Routes
+import com.perry.intervaltimer.ui.screens.HistoryScreen
 import com.perry.intervaltimer.ui.screens.RunScreen
 import com.perry.intervaltimer.ui.screens.SettingsScreen
 import com.perry.intervaltimer.ui.screens.WorkoutEditScreen
@@ -100,8 +101,12 @@ private fun AppNavHost(navController: NavHostController, app: IntervalTimerApp) 
                 app = app,
                 onStartWorkout = { id -> navController.navigate(Routes.runWorkout(id)) },
                 onEditWorkout = { id -> navController.navigate(Routes.editWorkout(id)) },
-                onOpenSettings = { navController.navigate(Routes.SETTINGS) }
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenHistory = { navController.navigate(Routes.HISTORY) }
             )
+        }
+        composable(Routes.HISTORY) {
+            HistoryScreen(app = app, onBack = { navController.popBackStack() })
         }
         composable(Routes.SETTINGS) {
             SettingsScreen(app = app, onBack = { navController.popBackStack() })

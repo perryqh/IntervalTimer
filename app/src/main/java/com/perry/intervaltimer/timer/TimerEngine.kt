@@ -33,7 +33,8 @@ import kotlinx.coroutines.launch
  */
 class TimerEngine(
     private val scope: CoroutineScope,
-    private val elapsedRealtimeMs: () -> Long = { SystemClock.elapsedRealtime() }
+    private val elapsedRealtimeMs: () -> Long = { SystemClock.elapsedRealtime() },
+    private val wallClockMs: () -> Long = { System.currentTimeMillis() }
 ) {
 
     private val _uiState = MutableStateFlow(TimerUiState())
@@ -41,6 +42,13 @@ class TimerEngine(
 
     private val _cueEvents = MutableSharedFlow<CueEvent>(extraBufferCapacity = 8)
     val cueEvents: SharedFlow<CueEvent> = _cueEvents.asSharedFlow()
+
+    private val _completedRuns = MutableSharedFlow<RunSummary>(extraBufferCapacity = 4)
+    /** One [RunSummary] per run that finished, or was stopped/replaced after at least [MIN_PARTIAL_SECONDS]. */
+    val completedRuns: SharedFlow<RunSummary> = _completedRuns.asSharedFlow()
+
+    private var startedAtWallMs = 0L
+    private var runRecorded = false
 
     private var tickJob: Job? = null
     private var settings: TimerSettings = TimerSettings()
@@ -59,12 +67,18 @@ class TimerEngine(
         val label: String,
         val type: IntervalType,
         val durationSeconds: Int,
-        /** 1-based round number for body steps, 0 for prepare/warmup/cooldown. */
+        /** 1-based round number for body steps, 0 for prepare/warmup/cooldown/set rest. */
         val roundNumber: Int,
-        val totalRounds: Int
+        val totalRounds: Int,
+        /** 1-based set number for body steps and set rests, 0 for prepare/warmup/cooldown. */
+        val setNumber: Int = 0,
+        val totalSets: Int = 0,
+        val startsRound: Boolean = false,
+        val isSetRest: Boolean = false
     )
 
     fun start(workout: WorkoutEntity, settings: TimerSettings) {
+        recordPartialIfWorthIt()
         tickJob?.cancel()
         this.settings = settings
         this.steps = buildSteps(workout, settings)
@@ -72,6 +86,8 @@ class TimerEngine(
         this.workoutName = workout.name
         this.totalWorkoutSeconds = steps.sumOf { it.durationSeconds }
         this.currentIndex = 0
+        this.startedAtWallMs = wallClockMs()
+        this.runRecorded = false
 
         if (steps.isEmpty()) {
             this.workoutId = ""
@@ -116,6 +132,7 @@ class TimerEngine(
     }
 
     fun stop() {
+        recordPartialIfWorthIt()
         tickJob?.cancel()
         tickJob = null
         steps = emptyList()
@@ -134,9 +151,21 @@ class TimerEngine(
             list += RunnableStep(IntervalType.WARMUP.label, IntervalType.WARMUP, workout.warmupSeconds, 0, 0)
         }
         if (workout.steps.isNotEmpty()) {
-            for (round in 1..workout.rounds) {
-                for (step in workout.stepsForRound(round)) {
-                    list += RunnableStep(step.label, step.type, step.durationSeconds, round, workout.rounds)
+            val sets = workout.sets.coerceAtLeast(1)
+            for (set in 1..sets) {
+                for (round in 1..workout.rounds) {
+                    workout.stepsForRound(round).forEachIndexed { i, step ->
+                        list += RunnableStep(
+                            step.label, step.type, step.durationSeconds, round, workout.rounds, set, sets,
+                            startsRound = i == 0
+                        )
+                    }
+                }
+                if (set < sets && workout.restBetweenSetsSeconds > 0) {
+                    list += RunnableStep(
+                        SET_REST_LABEL, IntervalType.REST, workout.restBetweenSetsSeconds, 0, workout.rounds, set, sets,
+                        isSetRest = true
+                    )
                 }
             }
         }
@@ -154,7 +183,18 @@ class TimerEngine(
         lastAnnouncedSecond = Int.MIN_VALUE
         publishState()
         if (announce) {
-            _cueEvents.tryEmit(CueEvent.PhaseChange(step.type))
+            _cueEvents.tryEmit(
+                CueEvent.PhaseChange(
+                    newType = step.type,
+                    label = step.label,
+                    roundNumber = step.roundNumber,
+                    totalRounds = step.totalRounds,
+                    setNumber = step.setNumber,
+                    totalSets = step.totalSets,
+                    startsRound = step.startsRound,
+                    isSetRest = step.isSetRest
+                )
+            )
         }
     }
 
@@ -212,6 +252,37 @@ class TimerEngine(
             )
         }
         _cueEvents.tryEmit(CueEvent.Finished)
+        recordRun(completed = true)
+    }
+
+    private fun recordPartialIfWorthIt() {
+        if (steps.isEmpty() || runRecorded || _uiState.value.isFinished) return
+        if (workoutElapsedSeconds() >= MIN_PARTIAL_SECONDS) recordRun(completed = false)
+    }
+
+    private fun recordRun(completed: Boolean) {
+        if (runRecorded) return
+        runRecorded = true
+        _completedRuns.tryEmit(
+            RunSummary(
+                workoutId = workoutId,
+                workoutName = workoutName,
+                startedAtMillis = startedAtWallMs,
+                endedAtMillis = wallClockMs(),
+                plannedSeconds = steps.filter { it.type != IntervalType.PREPARE }.sumOf { it.durationSeconds },
+                elapsedSeconds = workoutElapsedSeconds(),
+                completed = completed
+            )
+        )
+    }
+
+    /** Seconds of actual workout done so far, not counting the "get ready" lead-in. */
+    private fun workoutElapsedSeconds(): Int {
+        val done = steps.take(currentIndex).filter { it.type != IntervalType.PREPARE }.sumOf { it.durationSeconds }
+        val current = steps.getOrNull(currentIndex)
+        val inCurrent = if (current == null || current.type == IntervalType.PREPARE) 0
+        else (current.durationSeconds - ceilSeconds(remainingMsNow())).coerceAtLeast(0)
+        return done + inCurrent
     }
 
     private fun remainingMsNow(): Long {
@@ -244,6 +315,8 @@ class TimerEngine(
                 totalSteps = steps.size,
                 roundNumber = step.roundNumber.coerceAtLeast(1),
                 totalRounds = step.totalRounds.coerceAtLeast(1),
+                setNumber = step.setNumber.coerceAtLeast(1),
+                totalSets = step.totalSets.coerceAtLeast(1),
                 nextStepLabel = next?.label,
                 nextStepType = next?.type,
                 isCountdownWindow = remainingSeconds in 1..effectiveLeadSeconds(step.durationSeconds),
@@ -261,6 +334,9 @@ class TimerEngine(
 
     companion object {
         private const val TICK_INTERVAL_MS = 100L
+        /** A run stopped early is only logged once at least this much of it was done. */
+        const val MIN_PARTIAL_SECONDS = 30
+        const val SET_REST_LABEL = "Set rest"
         private val MILESTONE_SECONDS = setOf(10, 20, 30, 40, 50, 60)
     }
 }

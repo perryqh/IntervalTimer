@@ -265,4 +265,105 @@ class TimerEngineTest {
         assertEquals(9, w.totalDurationSeconds())
         assertEquals(2, w.stepsForRound(3).size)
     }
+
+    @Test
+    fun `sets repeat the rounds with a set rest between them, not after the last`() = runTest {
+        val engine = newEngine()
+        val events = collectEvents(engine)
+        val w = WorkoutEntity(
+            name = "Sets",
+            steps = listOf(step(IntervalType.WORK, 2), step(IntervalType.REST, 1)),
+            rounds = 2,
+            skipLastRest = true,
+            sets = 2,
+            restBetweenSetsSeconds = 3
+        )
+        // Per set: W2 R1 W2 = 5s; two sets + one 3s set rest.
+        assertEquals(5 * 2 + 3, w.totalDurationSeconds())
+
+        engine.start(w, TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 0))
+        runCurrent()
+        assertEquals(1, engine.uiState.value.setNumber)
+        assertEquals(2, engine.uiState.value.totalSets)
+        run(30_000)
+
+        val phaseTypes = events.filterIsInstance<CueEvent.PhaseChange>().map { it.newType }
+        assertEquals(
+            listOf(
+                IntervalType.WORK, IntervalType.REST, IntervalType.WORK,
+                IntervalType.REST, // set rest
+                IntervalType.WORK, IntervalType.REST, IntervalType.WORK
+            ),
+            phaseTypes
+        )
+        assertTrue(engine.uiState.value.isFinished)
+    }
+
+    @Test
+    fun `phase change events carry label, round and round-start info for announcements`() = runTest {
+        val engine = newEngine()
+        val events = collectEvents(engine)
+        val w = workout(
+            IntervalStep(label = "Burpees", type = IntervalType.WORK, durationSeconds = 2),
+            step(IntervalType.REST, 1),
+            rounds = 2
+        )
+        engine.start(w, TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 0))
+        run(10_000)
+
+        val changes = events.filterIsInstance<CueEvent.PhaseChange>()
+        assertEquals(listOf("Burpees", "Rest", "Burpees", "Rest"), changes.map { it.label })
+        assertEquals(listOf(1, 1, 2, 2), changes.map { it.roundNumber })
+        assertEquals(listOf(true, false, true, false), changes.map { it.startsRound })
+        assertEquals("Last round. Burpees.", Announcements.phaseChange(changes[2]))
+    }
+
+    private fun TestScope.collectRuns(engine: TimerEngine): List<RunSummary> {
+        val runs = mutableListOf<RunSummary>()
+        backgroundScope.launch { engine.completedRuns.collect { runs += it } }
+        runCurrent()
+        return runs
+    }
+
+    @Test
+    fun `a finished run is recorded once, without the get-ready time`() = runTest {
+        val engine = newEngine()
+        val runs = collectRuns(engine)
+        engine.start(workout(step(IntervalType.WORK, 3), rounds = 2), TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 5))
+        run(20_000)
+        engine.stop() // the "Done" tap must not log it again
+        runCurrent()
+
+        assertEquals(1, runs.size)
+        assertTrue(runs[0].completed)
+        assertEquals(6, runs[0].plannedSeconds)
+        assertEquals(6, runs[0].elapsedSeconds)
+    }
+
+    @Test
+    fun `a run stopped after 30s is recorded as partial`() = runTest {
+        val engine = newEngine()
+        val runs = collectRuns(engine)
+        engine.start(workout(step(IntervalType.WORK, 60)), TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 0))
+        run(40_000)
+        engine.stop()
+        runCurrent() // let the collector receive the summary emitted by stop()
+
+        assertEquals(1, runs.size)
+        assertFalse(runs[0].completed)
+        assertEquals(60, runs[0].plannedSeconds)
+        assertEquals(40, runs[0].elapsedSeconds)
+    }
+
+    @Test
+    fun `a run stopped in the first 30s is not recorded`() = runTest {
+        val engine = newEngine()
+        val runs = collectRuns(engine)
+        engine.start(workout(step(IntervalType.WORK, 60)), TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 10))
+        run(25_000) // 10s get-ready + 15s of work
+        engine.stop()
+        runCurrent()
+
+        assertTrue(runs.isEmpty())
+    }
 }
