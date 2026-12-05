@@ -332,6 +332,7 @@ class TimerEngineTest {
         engine.start(workout(step(IntervalType.WORK, 3), rounds = 2), TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 5))
         run(20_000)
         engine.stop() // the "Done" tap must not log it again
+        runCurrent()
 
         assertEquals(1, runs.size)
         assertTrue(runs[0].completed)
@@ -346,6 +347,7 @@ class TimerEngineTest {
         engine.start(workout(step(IntervalType.WORK, 60)), TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 0))
         run(40_000)
         engine.stop()
+        runCurrent() // let the collector receive the summary emitted by stop()
 
         assertEquals(1, runs.size)
         assertFalse(runs[0].completed)
@@ -360,6 +362,7 @@ class TimerEngineTest {
         engine.start(workout(step(IntervalType.WORK, 60)), TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 10))
         run(25_000) // 10s get-ready + 15s of work
         engine.stop()
+        runCurrent()
 
         assertTrue(runs.isEmpty())
     }
