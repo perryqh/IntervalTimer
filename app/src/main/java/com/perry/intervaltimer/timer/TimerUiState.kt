@@ -37,6 +37,18 @@ data class TimerUiState(
 /** One-shot side-effect events; consumed by [com.perry.intervaltimer.timer.CueController]. */
 sealed interface CueEvent {
     data class Tick(val secondsRemaining: Int, val phaseType: IntervalType) : CueEvent
-    data class PhaseChange(val newType: IntervalType) : CueEvent
+    data class PhaseChange(
+        val newType: IntervalType,
+        val label: String = newType.label,
+        /** 1-based; 0 for prepare/warmup/cooldown/set rest. */
+        val roundNumber: Int = 0,
+        val totalRounds: Int = 0,
+        /** 1-based; 0 for prepare/warmup/cooldown. */
+        val setNumber: Int = 0,
+        val totalSets: Int = 0,
+        /** True for the first step of a round, where a round callout belongs. */
+        val startsRound: Boolean = false,
+        val isSetRest: Boolean = false
+    ) : CueEvent
     data object Finished : CueEvent
 }

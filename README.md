@@ -22,6 +22,8 @@ not a constant.
   the last few seconds of a phase are a rising tick tone. Vibration is limited to the lead-in
   window (and phase changes), not every milestone.
 - **Sets**: repeat the whole block of rounds (e.g. Tabata ×3) with an optional rest between sets.
+- **Spoken step names**: each step is announced by its own label with the round ("Round 3 of 8.
+  Burpees.", "Last round.") using the phone's offline text-to-speech. Settings → "Speak step names".
 - **Skip the last rest**: a per-workout switch that drops the rest at the end of the final round
   (Tabata's last 10s), so the workout goes straight to the cool-down or the finish.
 - **Plays nicely with music**: cues briefly lower (duck) music or podcasts instead of talking over

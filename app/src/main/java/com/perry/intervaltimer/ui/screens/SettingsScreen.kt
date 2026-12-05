@@ -99,11 +99,12 @@ fun SettingsScreen(app: IntervalTimerApp, onBack: () -> Unit) {
             ToggleRow("Keep screen on while running", settings.keepScreenOn, viewModel::setKeepScreenOn)
 
             Column {
-                Text("Voice", style = MaterialTheme.typography.titleMedium)
+                ToggleRow("Speak step names", settings.speakStepNames, viewModel::setSpeakStepNames)
                 Text(
-                    "The last few seconds of each interval use a short tick tone. Time checks at " +
-                        "60, 50, 40, 30, 20, and 10 seconds remaining, plus work and rest announcements, " +
-                        "use voice when Sound is on. Other phases (get ready, warm up, cool down) fall back to a beep.",
+                    "Announces each step by its name, with the round (\"Round 3 of 8. Burpees.\"), using your " +
+                        "phone's text-to-speech. Turn off to use the recorded \"work\" and \"rest\" clips instead. " +
+                        "Time checks at 60, 50, 40, 30, 20 and 10 seconds remaining always use the recorded voice, " +
+                        "and the last few seconds of each interval use a short tick tone.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
