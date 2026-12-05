@@ -298,4 +298,23 @@ class TimerEngineTest {
         )
         assertTrue(engine.uiState.value.isFinished)
     }
+
+    @Test
+    fun `phase change events carry label, round and round-start info for announcements`() = runTest {
+        val engine = newEngine()
+        val events = collectEvents(engine)
+        val w = workout(
+            IntervalStep(label = "Burpees", type = IntervalType.WORK, durationSeconds = 2),
+            step(IntervalType.REST, 1),
+            rounds = 2
+        )
+        engine.start(w, TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 0))
+        run(10_000)
+
+        val changes = events.filterIsInstance<CueEvent.PhaseChange>()
+        assertEquals(listOf("Burpees", "Rest", "Burpees", "Rest"), changes.map { it.label })
+        assertEquals(listOf(1, 1, 2, 2), changes.map { it.roundNumber })
+        assertEquals(listOf(true, false, true, false), changes.map { it.startsRound })
+        assertEquals("Last round. Burpees.", Announcements.phaseChange(changes[2]))
+    }
 }

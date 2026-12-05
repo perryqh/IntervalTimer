@@ -64,7 +64,9 @@ class TimerEngine(
         val totalRounds: Int,
         /** 1-based set number for body steps and set rests, 0 for prepare/warmup/cooldown. */
         val setNumber: Int = 0,
-        val totalSets: Int = 0
+        val totalSets: Int = 0,
+        val startsRound: Boolean = false,
+        val isSetRest: Boolean = false
     )
 
     fun start(workout: WorkoutEntity, settings: TimerSettings) {
@@ -140,12 +142,18 @@ class TimerEngine(
             val sets = workout.sets.coerceAtLeast(1)
             for (set in 1..sets) {
                 for (round in 1..workout.rounds) {
-                    for (step in workout.stepsForRound(round)) {
-                        list += RunnableStep(step.label, step.type, step.durationSeconds, round, workout.rounds, set, sets)
+                    workout.stepsForRound(round).forEachIndexed { i, step ->
+                        list += RunnableStep(
+                            step.label, step.type, step.durationSeconds, round, workout.rounds, set, sets,
+                            startsRound = i == 0
+                        )
                     }
                 }
                 if (set < sets && workout.restBetweenSetsSeconds > 0) {
-                    list += RunnableStep(SET_REST_LABEL, IntervalType.REST, workout.restBetweenSetsSeconds, 0, workout.rounds, set, sets)
+                    list += RunnableStep(
+                        SET_REST_LABEL, IntervalType.REST, workout.restBetweenSetsSeconds, 0, workout.rounds, set, sets,
+                        isSetRest = true
+                    )
                 }
             }
         }
@@ -163,7 +171,18 @@ class TimerEngine(
         lastAnnouncedSecond = Int.MIN_VALUE
         publishState()
         if (announce) {
-            _cueEvents.tryEmit(CueEvent.PhaseChange(step.type))
+            _cueEvents.tryEmit(
+                CueEvent.PhaseChange(
+                    newType = step.type,
+                    label = step.label,
+                    roundNumber = step.roundNumber,
+                    totalRounds = step.totalRounds,
+                    setNumber = step.setNumber,
+                    totalSets = step.totalSets,
+                    startsRound = step.startsRound,
+                    isSetRest = step.isSetRest
+                )
+            )
         }
     }
 
