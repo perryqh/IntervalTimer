@@ -59,9 +59,12 @@ class TimerEngine(
         val label: String,
         val type: IntervalType,
         val durationSeconds: Int,
-        /** 1-based round number for body steps, 0 for prepare/warmup/cooldown. */
+        /** 1-based round number for body steps, 0 for prepare/warmup/cooldown/set rest. */
         val roundNumber: Int,
-        val totalRounds: Int
+        val totalRounds: Int,
+        /** 1-based set number for body steps and set rests, 0 for prepare/warmup/cooldown. */
+        val setNumber: Int = 0,
+        val totalSets: Int = 0
     )
 
     fun start(workout: WorkoutEntity, settings: TimerSettings) {
@@ -134,9 +137,15 @@ class TimerEngine(
             list += RunnableStep(IntervalType.WARMUP.label, IntervalType.WARMUP, workout.warmupSeconds, 0, 0)
         }
         if (workout.steps.isNotEmpty()) {
-            for (round in 1..workout.rounds) {
-                for (step in workout.stepsForRound(round)) {
-                    list += RunnableStep(step.label, step.type, step.durationSeconds, round, workout.rounds)
+            val sets = workout.sets.coerceAtLeast(1)
+            for (set in 1..sets) {
+                for (round in 1..workout.rounds) {
+                    for (step in workout.stepsForRound(round)) {
+                        list += RunnableStep(step.label, step.type, step.durationSeconds, round, workout.rounds, set, sets)
+                    }
+                }
+                if (set < sets && workout.restBetweenSetsSeconds > 0) {
+                    list += RunnableStep(SET_REST_LABEL, IntervalType.REST, workout.restBetweenSetsSeconds, 0, workout.rounds, set, sets)
                 }
             }
         }
@@ -244,6 +253,8 @@ class TimerEngine(
                 totalSteps = steps.size,
                 roundNumber = step.roundNumber.coerceAtLeast(1),
                 totalRounds = step.totalRounds.coerceAtLeast(1),
+                setNumber = step.setNumber.coerceAtLeast(1),
+                totalSets = step.totalSets.coerceAtLeast(1),
                 nextStepLabel = next?.label,
                 nextStepType = next?.type,
                 isCountdownWindow = remainingSeconds in 1..effectiveLeadSeconds(step.durationSeconds),
@@ -261,6 +272,7 @@ class TimerEngine(
 
     companion object {
         private const val TICK_INTERVAL_MS = 100L
+        const val SET_REST_LABEL = "Set rest"
         private val MILESTONE_SECONDS = setOf(10, 20, 30, 40, 50, 60)
     }
 }
