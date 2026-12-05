@@ -19,7 +19,9 @@ data class TimerSettings(
     val prepareSeconds: Int = 10,
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
-    val keepScreenOn: Boolean = true
+    val keepScreenOn: Boolean = true,
+    /** Ask music/podcast apps to lower their volume while a cue plays. */
+    val duckOtherAudio: Boolean = true
 )
 
 class SettingsRepository(private val context: Context) {
@@ -30,6 +32,7 @@ class SettingsRepository(private val context: Context) {
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
+        val DUCK_OTHER_AUDIO = booleanPreferencesKey("duck_other_audio")
     }
 
     val settings: Flow<TimerSettings> = context.dataStore.data.map { prefs ->
@@ -38,7 +41,8 @@ class SettingsRepository(private val context: Context) {
             prepareSeconds = prefs[Keys.PREPARE_SECONDS] ?: 10,
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
             vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: true,
-            keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true
+            keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true,
+            duckOtherAudio = prefs[Keys.DUCK_OTHER_AUDIO] ?: true
         )
     }
 
@@ -56,6 +60,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setVibrationEnabled(value: Boolean) {
         context.dataStore.edit { it[Keys.VIBRATION_ENABLED] = value }
+    }
+
+    suspend fun setDuckOtherAudio(value: Boolean) {
+        context.dataStore.edit { it[Keys.DUCK_OTHER_AUDIO] = value }
     }
 
     suspend fun setKeepScreenOn(value: Boolean) {

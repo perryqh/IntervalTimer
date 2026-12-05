@@ -21,6 +21,10 @@ not a constant.
 - **Voice + ticks**: work/rest announcements and 10/20/…/60s time checks use recorded clips;
   the last few seconds of a phase are a rising tick tone. Vibration is limited to the lead-in
   window (and phase changes), not every milestone.
+- **Skip the last rest**: a per-workout switch that drops the rest at the end of the final round
+  (Tabata's last 10s), so the workout goes straight to the cool-down or the finish.
+- **Plays nicely with music**: cues briefly lower (duck) music or podcasts instead of talking over
+  them. Settings → "Lower music during cues".
 - **Runs in the background**: a foreground service keeps the countdown ticking, cueing, and
   vibrating with the screen off or another app open. Pause/resume/skip from the notification (End appears once paused, so a stray tap can't stop the workout),
   which also deep-links back to the live run. A partial wake lock is held while the timer is running

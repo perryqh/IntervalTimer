@@ -1,5 +1,6 @@
 package com.perry.intervaltimer.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverters
@@ -17,10 +18,23 @@ data class WorkoutEntity(
     val rounds: Int = 1,
     /** Optional single cool-down phase after the repeating rounds end. 0 = skip. */
     val cooldownSeconds: Int = 0,
+    /**
+     * Drop the rest step(s) at the end of the final round, e.g. Tabata's last 10s rest, which is
+     * otherwise dead time before the cool-down or the finish.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val skipLastRest: Boolean = false,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val lastUsedAtMillis: Long? = null
 ) {
+    /**
+     * The steps to run in [round] (1-based). Same as [steps] except that, with [skipLastRest],
+     * the final round drops its trailing REST steps.
+     */
+    fun stepsForRound(round: Int): List<IntervalStep> =
+        if (skipLastRest && round == rounds) steps.dropLastWhile { it.type == IntervalType.REST } else steps
+
     /** Total workout length in seconds, not counting the pre-workout "get ready" countdown (a global setting). */
     fun totalDurationSeconds(): Int =
-        warmupSeconds + steps.sumOf { it.durationSeconds } * rounds + cooldownSeconds
+        warmupSeconds + (1..rounds).sumOf { round -> stepsForRound(round).sumOf { it.durationSeconds } } + cooldownSeconds
 }

@@ -18,5 +18,6 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setPrepareSeconds(value: Int) = viewModelScope.launch { repository.setPrepareSeconds(value) }
     fun setSoundEnabled(value: Boolean) = viewModelScope.launch { repository.setSoundEnabled(value) }
     fun setVibrationEnabled(value: Boolean) = viewModelScope.launch { repository.setVibrationEnabled(value) }
+    fun setDuckOtherAudio(value: Boolean) = viewModelScope.launch { repository.setDuckOtherAudio(value) }
     fun setKeepScreenOn(value: Boolean) = viewModelScope.launch { repository.setKeepScreenOn(value) }
 }

@@ -86,6 +86,15 @@ fun SettingsScreen(app: IntervalTimerApp, onBack: () -> Unit) {
             }
 
             ToggleRow("Sound", settings.soundEnabled, viewModel::setSoundEnabled)
+            Column {
+                ToggleRow("Lower music during cues", settings.duckOtherAudio, viewModel::setDuckOtherAudio)
+                Text(
+                    "Turns down music or podcasts while a beep or voice cue plays, then brings them back up. " +
+                        "Some podcast apps pause instead of lowering their volume.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
+            }
             ToggleRow("Vibration", settings.vibrationEnabled, viewModel::setVibrationEnabled)
             ToggleRow("Keep screen on while running", settings.keepScreenOn, viewModel::setKeepScreenOn)
 

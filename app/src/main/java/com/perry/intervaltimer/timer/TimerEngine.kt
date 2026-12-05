@@ -135,7 +135,7 @@ class TimerEngine(
         }
         if (workout.steps.isNotEmpty()) {
             for (round in 1..workout.rounds) {
-                for (step in workout.steps) {
+                for (step in workout.stepsForRound(round)) {
                     list += RunnableStep(step.label, step.type, step.durationSeconds, round, workout.rounds)
                 }
             }
