@@ -20,7 +20,15 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.createSavedStateHandle
+import com.perry.intervaltimer.ui.theme.phaseIcon
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -42,7 +50,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.perry.intervaltimer.IntervalTimerApp
 import com.perry.intervaltimer.data.IntervalType
-import com.perry.intervaltimer.ui.ViewModelFactory
 import com.perry.intervaltimer.ui.components.PhaseRing
 import com.perry.intervaltimer.ui.components.formatSeconds
 import com.perry.intervaltimer.ui.theme.phaseColor
@@ -55,10 +62,16 @@ fun RunScreen(
     onBack: () -> Unit,
     onFinishedDone: () -> Unit
 ) {
-    val viewModel: RunViewModel = viewModel(
-        factory = ViewModelFactory { RunViewModel(app.applicationContext, app.timerEngine, workoutId) }
-    )
+    val viewModel: RunViewModel = viewModel {
+        RunViewModel(app.applicationContext, app.timerEngine, workoutId, createSavedStateHandle())
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var confirmStop by remember { mutableStateOf(false) }
+
+    // Restored after the app was killed and the run is gone: close instead of restarting it.
+    LaunchedEffect(viewModel) {
+        if (viewModel.sessionEnded) onBack()
+    }
     val timerSettings by app.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = TimerSettings())
 
     val view = LocalView.current
@@ -106,12 +119,22 @@ fun RunScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            Text(
-                state.currentStepLabel.ifBlank { state.currentStepType.label },
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = state.currentStepType.phaseColor()
-            )
+            // Icon + text so the phase is clear without relying on colour alone.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    state.currentStepType.phaseIcon(),
+                    contentDescription = null,
+                    tint = state.currentStepType.phaseColor(),
+                    modifier = Modifier.size(36.dp)
+                )
+                Spacer(Modifier.size(12.dp))
+                Text(
+                    state.currentStepLabel.ifBlank { state.currentStepType.label },
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = state.currentStepType.phaseColor()
+                )
+            }
             Spacer(Modifier.height(24.dp))
 
             key(state.stepIndex) {
@@ -140,8 +163,8 @@ fun RunScreen(
                 horizontalArrangement = Arrangement.spacedBy(32.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { viewModel.stop(); onBack() }) {
-                    Icon(Icons.Filled.Close, contentDescription = "Stop", modifier = Modifier.size(28.dp))
+                IconButton(onClick = { confirmStop = true }) {
+                    Icon(Icons.Filled.Close, contentDescription = "End workout", modifier = Modifier.size(28.dp))
                 }
                 FilledIconButton(
                     onClick = { if (state.isRunning) viewModel.pause() else viewModel.resume() },
@@ -159,5 +182,23 @@ fun RunScreen(
                 }
             }
         }
+    }
+
+    if (confirmStop) {
+        AlertDialog(
+            onDismissRequest = { confirmStop = false },
+            title = { Text("End workout?") },
+            text = { Text("Your progress in this workout will be lost.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmStop = false
+                    viewModel.stop()
+                    onBack()
+                }) { Text("End workout") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmStop = false }) { Text("Keep going") }
+            }
+        )
     }
 }

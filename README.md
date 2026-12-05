@@ -22,7 +22,7 @@ not a constant.
   the last few seconds of a phase are a rising tick tone. Vibration is limited to the lead-in
   window (and phase changes), not every milestone.
 - **Runs in the background**: a foreground service keeps the countdown ticking, cueing, and
-  vibrating with the screen off or another app open. Pause/resume/skip/stop from the notification,
+  vibrating with the screen off or another app open. Pause/resume/skip from the notification (End appears once paused, so a stray tap can't stop the workout),
   which also deep-links back to the live run. A partial wake lock is held while the timer is running
   so screen-off beeps are not skipped by Doze.
 - **No ads, no accounts, no network permission at all.**

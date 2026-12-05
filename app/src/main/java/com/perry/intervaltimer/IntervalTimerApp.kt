@@ -18,6 +18,13 @@ class IntervalTimerApp : Application() {
 
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /**
+     * The timer engine's tick loop runs here, on the main thread — the same thread that
+     * [com.perry.intervaltimer.timer.TimerService] calls pause/resume/skip/stop from. Keeping every
+     * engine call on one thread means a Stop can never land halfway through a tick.
+     */
+    private val timerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     lateinit var workoutRepository: WorkoutRepository
         private set
     lateinit var settingsRepository: SettingsRepository
@@ -30,7 +37,7 @@ class IntervalTimerApp : Application() {
         val db = AppDatabase.getInstance(this)
         workoutRepository = WorkoutRepository(db.workoutDao())
         settingsRepository = SettingsRepository(this)
-        timerEngine = TimerEngine(applicationScope)
+        timerEngine = TimerEngine(timerScope)
 
         applicationScope.launch {
             workoutRepository.seedIfEmpty()

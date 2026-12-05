@@ -221,4 +221,19 @@ class TimerEngineTest {
         assertTrue(engine.uiState.value.isFinished)
         assertFalse(engine.uiState.value.isRunning)
     }
+
+    @Test
+    fun `stop mid-workout ends the run and emits nothing further`() = runTest {
+        val engine = newEngine()
+        val events = collectEvents(engine)
+        engine.start(workout(step(IntervalType.WORK, 20)), TimerSettings(countdownLeadSeconds = 5, prepareSeconds = 0))
+        run(4_500)
+        engine.stop()
+        val countAtStop = events.size
+
+        run(30_000)
+        assertEquals(countAtStop, events.size)
+        assertFalse(engine.uiState.value.isActive)
+        assertFalse(engine.uiState.value.isRunning)
+    }
 }

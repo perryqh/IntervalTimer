@@ -158,11 +158,13 @@ class TimerService : Service() {
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
 
         if (!finished) {
-            builder.addAction(R.drawable.ic_notification, "Stop", actionIntent(ACTION_STOP))
+            // Ending a workout from the notification takes two taps: "End" only appears once the
+            // workout is paused, so a stray tap from a pocket or a sweaty finger can't lose the session.
             if (running) {
                 builder.addAction(R.drawable.ic_notification, "Pause", actionIntent(ACTION_PAUSE))
             } else {
                 builder.addAction(R.drawable.ic_notification, "Resume", actionIntent(ACTION_RESUME))
+                builder.addAction(R.drawable.ic_notification, "End", actionIntent(ACTION_STOP))
             }
             builder.addAction(R.drawable.ic_notification, "Skip", actionIntent(ACTION_SKIP))
         }
