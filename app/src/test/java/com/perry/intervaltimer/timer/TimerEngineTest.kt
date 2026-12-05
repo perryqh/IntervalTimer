@@ -317,4 +317,50 @@ class TimerEngineTest {
         assertEquals(listOf(true, false, true, false), changes.map { it.startsRound })
         assertEquals("Last round. Burpees.", Announcements.phaseChange(changes[2]))
     }
+
+    private fun TestScope.collectRuns(engine: TimerEngine): List<RunSummary> {
+        val runs = mutableListOf<RunSummary>()
+        backgroundScope.launch { engine.completedRuns.collect { runs += it } }
+        runCurrent()
+        return runs
+    }
+
+    @Test
+    fun `a finished run is recorded once, without the get-ready time`() = runTest {
+        val engine = newEngine()
+        val runs = collectRuns(engine)
+        engine.start(workout(step(IntervalType.WORK, 3), rounds = 2), TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 5))
+        run(20_000)
+        engine.stop() // the "Done" tap must not log it again
+
+        assertEquals(1, runs.size)
+        assertTrue(runs[0].completed)
+        assertEquals(6, runs[0].plannedSeconds)
+        assertEquals(6, runs[0].elapsedSeconds)
+    }
+
+    @Test
+    fun `a run stopped after 30s is recorded as partial`() = runTest {
+        val engine = newEngine()
+        val runs = collectRuns(engine)
+        engine.start(workout(step(IntervalType.WORK, 60)), TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 0))
+        run(40_000)
+        engine.stop()
+
+        assertEquals(1, runs.size)
+        assertFalse(runs[0].completed)
+        assertEquals(60, runs[0].plannedSeconds)
+        assertEquals(40, runs[0].elapsedSeconds)
+    }
+
+    @Test
+    fun `a run stopped in the first 30s is not recorded`() = runTest {
+        val engine = newEngine()
+        val runs = collectRuns(engine)
+        engine.start(workout(step(IntervalType.WORK, 60)), TimerSettings(countdownLeadSeconds = 0, prepareSeconds = 10))
+        run(25_000) // 10s get-ready + 15s of work
+        engine.stop()
+
+        assertTrue(runs.isEmpty())
+    }
 }

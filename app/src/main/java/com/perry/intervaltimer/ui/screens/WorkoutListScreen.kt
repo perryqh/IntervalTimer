@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -54,7 +55,8 @@ fun WorkoutListScreen(
     app: IntervalTimerApp,
     onStartWorkout: (String) -> Unit,
     onEditWorkout: (String) -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenHistory: () -> Unit
 ) {
     val viewModel: WorkoutListViewModel = viewModel(
         factory = ViewModelFactory { WorkoutListViewModel(app.workoutRepository) }
@@ -84,6 +86,9 @@ fun WorkoutListScreen(
             TopAppBar(
                 title = { Text("Interval Timer") },
                 actions = {
+                    IconButton(onClick = onOpenHistory) {
+                        Icon(Icons.Filled.History, contentDescription = "History")
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = "Settings")
                     }

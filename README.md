@@ -24,6 +24,8 @@ not a constant.
 - **Sets**: repeat the whole block of rounds (e.g. Tabata ×3) with an optional rest between sets.
 - **Spoken step names**: each step is announced by its own label with the round ("Round 3 of 8.
   Burpees.", "Last round.") using the phone's offline text-to-speech. Settings → "Speak step names".
+- **Workout history**: finished workouts (and ones stopped after 30s) are logged, with this
+  week's count and time and your day streak. Open it from the clock icon on the workout list.
 - **Skip the last rest**: a per-workout switch that drops the rest at the end of the final round
   (Tabata's last 10s), so the workout goes straight to the cool-down or the finish.
 - **Plays nicely with music**: cues briefly lower (duck) music or podcasts instead of talking over
@@ -99,8 +101,6 @@ flattening.
 - **Reordering steps** in the workout editor uses up/down arrow buttons, not drag-and-drop. Fine
   for the usual 2-4 step workouts; would want `reorderable`-style drag handling if you build
   longer sequences often.
-- **No workout history** — it doesn't log completed sessions anywhere. Would be a natural next
-  Room table (`completed_workouts`) if you want it.
 - **Launcher icon** is a simple placeholder vector (a stopwatch glyph) — swap
   `app/src/main/res/drawable/ic_launcher_foreground.xml` for something nicer whenever you feel like it.
 - The pause/skip/stop notification action icons all reuse the small status-bar icon rather than

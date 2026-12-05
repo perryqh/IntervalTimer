@@ -52,3 +52,16 @@ sealed interface CueEvent {
     ) : CueEvent
     data object Finished : CueEvent
 }
+
+/** A finished (or stopped-early) run, emitted by [TimerEngine.completedRuns] for the history log. */
+data class RunSummary(
+    val workoutId: String,
+    val workoutName: String,
+    val startedAtMillis: Long,
+    val endedAtMillis: Long,
+    /** Planned length, not counting the "get ready" lead-in. */
+    val plannedSeconds: Int,
+    /** How much was actually done, not counting the "get ready" lead-in. */
+    val elapsedSeconds: Int,
+    val completed: Boolean
+)

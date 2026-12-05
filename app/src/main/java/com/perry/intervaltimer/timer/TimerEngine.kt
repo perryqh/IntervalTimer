@@ -33,7 +33,8 @@ import kotlinx.coroutines.launch
  */
 class TimerEngine(
     private val scope: CoroutineScope,
-    private val elapsedRealtimeMs: () -> Long = { SystemClock.elapsedRealtime() }
+    private val elapsedRealtimeMs: () -> Long = { SystemClock.elapsedRealtime() },
+    private val wallClockMs: () -> Long = { System.currentTimeMillis() }
 ) {
 
     private val _uiState = MutableStateFlow(TimerUiState())
@@ -41,6 +42,13 @@ class TimerEngine(
 
     private val _cueEvents = MutableSharedFlow<CueEvent>(extraBufferCapacity = 8)
     val cueEvents: SharedFlow<CueEvent> = _cueEvents.asSharedFlow()
+
+    private val _completedRuns = MutableSharedFlow<RunSummary>(extraBufferCapacity = 4)
+    /** One [RunSummary] per run that finished, or was stopped/replaced after at least [MIN_PARTIAL_SECONDS]. */
+    val completedRuns: SharedFlow<RunSummary> = _completedRuns.asSharedFlow()
+
+    private var startedAtWallMs = 0L
+    private var runRecorded = false
 
     private var tickJob: Job? = null
     private var settings: TimerSettings = TimerSettings()
@@ -70,6 +78,7 @@ class TimerEngine(
     )
 
     fun start(workout: WorkoutEntity, settings: TimerSettings) {
+        recordPartialIfWorthIt()
         tickJob?.cancel()
         this.settings = settings
         this.steps = buildSteps(workout, settings)
@@ -77,6 +86,8 @@ class TimerEngine(
         this.workoutName = workout.name
         this.totalWorkoutSeconds = steps.sumOf { it.durationSeconds }
         this.currentIndex = 0
+        this.startedAtWallMs = wallClockMs()
+        this.runRecorded = false
 
         if (steps.isEmpty()) {
             this.workoutId = ""
@@ -121,6 +132,7 @@ class TimerEngine(
     }
 
     fun stop() {
+        recordPartialIfWorthIt()
         tickJob?.cancel()
         tickJob = null
         steps = emptyList()
@@ -240,6 +252,37 @@ class TimerEngine(
             )
         }
         _cueEvents.tryEmit(CueEvent.Finished)
+        recordRun(completed = true)
+    }
+
+    private fun recordPartialIfWorthIt() {
+        if (steps.isEmpty() || runRecorded || _uiState.value.isFinished) return
+        if (workoutElapsedSeconds() >= MIN_PARTIAL_SECONDS) recordRun(completed = false)
+    }
+
+    private fun recordRun(completed: Boolean) {
+        if (runRecorded) return
+        runRecorded = true
+        _completedRuns.tryEmit(
+            RunSummary(
+                workoutId = workoutId,
+                workoutName = workoutName,
+                startedAtMillis = startedAtWallMs,
+                endedAtMillis = wallClockMs(),
+                plannedSeconds = steps.filter { it.type != IntervalType.PREPARE }.sumOf { it.durationSeconds },
+                elapsedSeconds = workoutElapsedSeconds(),
+                completed = completed
+            )
+        )
+    }
+
+    /** Seconds of actual workout done so far, not counting the "get ready" lead-in. */
+    private fun workoutElapsedSeconds(): Int {
+        val done = steps.take(currentIndex).filter { it.type != IntervalType.PREPARE }.sumOf { it.durationSeconds }
+        val current = steps.getOrNull(currentIndex)
+        val inCurrent = if (current == null || current.type == IntervalType.PREPARE) 0
+        else (current.durationSeconds - ceilSeconds(remainingMsNow())).coerceAtLeast(0)
+        return done + inCurrent
     }
 
     private fun remainingMsNow(): Long {
@@ -291,6 +334,8 @@ class TimerEngine(
 
     companion object {
         private const val TICK_INTERVAL_MS = 100L
+        /** A run stopped early is only logged once at least this much of it was done. */
+        const val MIN_PARTIAL_SECONDS = 30
         const val SET_REST_LABEL = "Set rest"
         private val MILESTONE_SECONDS = setOf(10, 20, 30, 40, 50, 60)
     }
