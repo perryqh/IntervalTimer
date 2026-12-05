@@ -64,6 +64,7 @@ fun WorkoutListScreen(
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<WorkoutEntity?>(null) }
     var pendingStart by remember { mutableStateOf<WorkoutEntity?>(null) }
+    var confirmStop by remember { mutableStateOf(false) }
 
     fun sendStop() {
         val intent = Intent(context, TimerService::class.java).setAction(TimerService.ACTION_STOP)
@@ -100,7 +101,7 @@ fun WorkoutListScreen(
                 ActiveWorkoutBanner(
                     state = timerState,
                     onResume = { onStartWorkout(timerState.workoutId) },
-                    onStop = { sendStop() }
+                    onStop = { if (timerState.isFinished) sendStop() else confirmStop = true }
                 )
             }
             if (workouts.isEmpty()) {
@@ -140,6 +141,23 @@ fun WorkoutListScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (confirmStop) {
+        AlertDialog(
+            onDismissRequest = { confirmStop = false },
+            title = { Text("End workout?") },
+            text = { Text("Stop ${timerState.workoutName}? Your progress in this workout will be lost.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmStop = false
+                    sendStop()
+                }) { Text("End workout") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmStop = false }) { Text("Keep going") }
             }
         )
     }

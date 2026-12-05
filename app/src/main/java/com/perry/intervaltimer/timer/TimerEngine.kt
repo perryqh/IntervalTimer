@@ -25,6 +25,9 @@ import kotlinx.coroutines.launch
  * where it's wired to a [kotlinx.coroutines.test.TestCoroutineScheduler]'s virtual clock so the
  * tick loop's `delay()` calls and "elapsed time" stay in lockstep without real waiting.
  *
+ * Not thread-safe: every public call and the tick loop must run on the same thread. In the app,
+ * [scope] is a main-thread scope and the service calls in from the main thread too.
+ *
  * Owns no Android UI/service state — [com.perry.intervaltimer.timer.TimerService] observes
  * [uiState] and [cueEvents] and is responsible for the foreground notification and audio/vibration.
  */
@@ -156,7 +159,8 @@ class TimerEngine(
     }
 
     private fun tick() {
-        if (steps.isEmpty() || pausedRemainingMs != null) return
+        if (pausedRemainingMs != null) return
+        val step = steps.getOrNull(currentIndex) ?: return
         publishState()
 
         val remainingSeconds = ceilSeconds(remainingMsNow())
@@ -164,7 +168,7 @@ class TimerEngine(
             lastAnnouncedSecond = remainingSeconds
             // A 5-second lead-in on an 8-second phase eats most of it, so short phases (<=10s) cap
             // the lead-in at 3s — unless the user's own setting is already lower than that.
-            val stepDurationSeconds = steps[currentIndex].durationSeconds
+            val stepDurationSeconds = step.durationSeconds
             val effectiveLeadSeconds = effectiveLeadSeconds(stepDurationSeconds)
             // Final lead-in window and the round-number milestones are announced independently —
             // the milestones are for giving a time check partway through a long interval, not for
@@ -178,7 +182,7 @@ class TimerEngine(
                     remainingSeconds > settings.countdownLeadSeconds &&
                     remainingSeconds != stepDurationSeconds)
             ) {
-                _cueEvents.tryEmit(CueEvent.Tick(remainingSeconds, steps[currentIndex].type))
+                _cueEvents.tryEmit(CueEvent.Tick(remainingSeconds, step.type))
             }
         }
 
