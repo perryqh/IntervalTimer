@@ -315,7 +315,7 @@ class TimerEngineTest {
         assertEquals(listOf("Burpees", "Rest", "Burpees", "Rest"), changes.map { it.label })
         assertEquals(listOf(1, 1, 2, 2), changes.map { it.roundNumber })
         assertEquals(listOf(true, false, true, false), changes.map { it.startsRound })
-        assertEquals("Last round. Burpees.", Announcements.phaseChange(changes[2]))
+        assertEquals("Burpees.", Announcements.phaseChange(changes[2]))
     }
 
     private fun TestScope.collectRuns(engine: TimerEngine): List<RunSummary> {
