@@ -101,7 +101,7 @@ fun SettingsScreen(app: IntervalTimerApp, onBack: () -> Unit) {
             Column {
                 ToggleRow("Speak step names", settings.speakStepNames, viewModel::setSpeakStepNames)
                 Text(
-                    "Announces each step by its name, with the round (\"Round 3 of 8. Burpees.\"), using your " +
+                    "Announces each step by its name (\"Burpees.\"), using your " +
                         "phone's text-to-speech. Turn off to use the recorded \"work\" and \"rest\" clips instead. " +
                         "Time checks at 60, 50, 40, 30, 20 and 10 seconds remaining always use the recorded voice, " +
                         "and the last few seconds of each interval use a short tick tone.",
