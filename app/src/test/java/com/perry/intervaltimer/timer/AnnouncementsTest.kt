@@ -7,11 +7,11 @@ import org.junit.Test
 class AnnouncementsTest {
 
     @Test
-    fun `custom label is spoken with the round on the first step of a round`() {
+    fun `first step of a round says only its name, not the round`() {
         val event = CueEvent.PhaseChange(
             IntervalType.WORK, label = "Burpees", roundNumber = 3, totalRounds = 8, startsRound = true
         )
-        assertEquals("Round 3 of 8. Burpees.", Announcements.phaseChange(event))
+        assertEquals("Burpees.", Announcements.phaseChange(event))
     }
 
     @Test
@@ -21,20 +21,20 @@ class AnnouncementsTest {
     }
 
     @Test
-    fun `final round says last round`() {
+    fun `final round does not say last round`() {
         val event = CueEvent.PhaseChange(
             IntervalType.WORK, label = "Sprint", roundNumber = 8, totalRounds = 8, startsRound = true
         )
-        assertEquals("Last round. Sprint.", Announcements.phaseChange(event))
+        assertEquals("Sprint.", Announcements.phaseChange(event))
     }
 
     @Test
-    fun `first round of a set also says the set`() {
+    fun `first round of a set does not say the set or round`() {
         val event = CueEvent.PhaseChange(
             IntervalType.WORK, label = "Work", roundNumber = 1, totalRounds = 8,
             setNumber = 2, totalSets = 3, startsRound = true
         )
-        assertEquals("Set 2 of 3. Round 1 of 8. Work.", Announcements.phaseChange(event))
+        assertEquals("Work.", Announcements.phaseChange(event))
     }
 
     @Test
@@ -52,11 +52,11 @@ class AnnouncementsTest {
     }
 
     @Test
-    fun `set rest announces the next set`() {
+    fun `set rest does not announce the next set number`() {
         val event = CueEvent.PhaseChange(
             IntervalType.REST, label = TimerEngine.SET_REST_LABEL, setNumber = 1, totalSets = 3, isSetRest = true
         )
-        assertEquals("Set rest. Set 2 of 3 next.", Announcements.phaseChange(event))
+        assertEquals("Set rest.", Announcements.phaseChange(event))
     }
 
     @Test
